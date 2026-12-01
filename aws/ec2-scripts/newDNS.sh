@@ -36,11 +36,13 @@
 #     -- Find/replace old FQDN/new FQDN
 #     -- Deletes SSL stuff (will be replaced later with certbot)
 # -- Restarts apache
-# -- Gets new certificate
 # -- Find/replace for old FQDN/new FQDN on /home/ubuntu/nuxeo-presales-docker/.env
 # -- Find/replace for old FQDN/new FQDN on /home/ubuntu/.profile
 # -- Find/replace for old FQDN/new FQDN on each conf file in /home/ubuntu/nuxeo-presales-docker/conf/
-# -- Launches new Nuxeo container
+# -- Launches new Nuxeo container (if the Nuxeo image was built, see finish-nuxeo)
+#
+# Ports 80/443 of the instance are closed, so the new certificate is not created
+# here: once the script is done, run `nxpcert.sh <new-dns-name>` from your computer.
 
 
 # You can verify that the new domain name is working properly by visiting it in your browser
@@ -162,16 +164,8 @@ else
     echo -e "${RED}FAIL${RESET}: Could not restart apache2 service\n"
 fi
 
-# Create new cert
-echo -n "Create new cert..."
-certbot -q --apache --redirect --hsts --uir --agree-tos -m wwpresalesdemos@hyland.com -d ${NEW_FQDN}
-CERT=$?
-if [[ ${CERT} == "0" ]]
-then
-    echo -e "${GREEN}DONE${RESET}: New cert created\n"
-else
-    echo -e "${RED}FAIL${RESET}: Could not create new cert\n"
-fi
+# No new certificate here: ports 80/443 are closed (see nxpcert.sh)
+echo -e "Certificate: from your computer, run ${GREEN}nxpcert.sh ${NEW_DNS_NAME}${RESET} once this script is done\n"
 
 # Edit .env file
 echo -n "Editing .env file... "
@@ -207,13 +201,18 @@ find "${COMPOSE_DIR}/conf/" -type f -printf '\n%p:\n' -exec sed -i "/${OLD_FQDN}
     x
     }" {} \;
 
-# Create new nuxeo container
+# Create new nuxeo container (only if finish-nuxeo has built the image)
 echo -e "\nCreating new nuxeo container..."
-if [[ ${APACHE_RESTART} == "0" && ${CERT} == "0" ]]; then
+NUXEO_BUILT_IMAGE="presales-nuxeo-$(grep '^PROJECT_NAME' ${NUXEO_ENV} | tail -n 1 | cut -d '=' -f2)"
+if [[ ${APACHE_RESTART} != "0" ]]; then
+    echo -e "${RED}FAIL:${RESET}Did not create new nuxeo container (Apache restart failed)\n"
+elif ! docker image inspect "${NUXEO_BUILT_IMAGE}" > /dev/null 2>&1; then
+    echo -e "Nuxeo image not built yet: run ${GREEN}finish-nuxeo${RESET} as the ubuntu user\n"
+else
 #    make -e -f ${COMPOSE_DIR}/Makefile SERVICE=nuxeo new
     docker compose --project-directory ${COMPOSE_DIR} --file ${COMPOSE_DIR}/docker-compose.yml rm --force --stop nuxeo
     docker compose --project-directory ${COMPOSE_DIR} --file ${COMPOSE_DIR}/docker-compose.yml up --detach nuxeo
     echo -e "${GREEN}DONE${RESET}: Created new nuxeo container\n"
-else
-    echo -e "${RED}FAIL:${RESET}Did not create new nuxeo container\n"
 fi
+
+echo -e "Next: from your computer, run ${GREEN}nxpcert.sh ${NEW_DNS_NAME}${RESET} to get the certificate of ${NEW_FQDN}\n"

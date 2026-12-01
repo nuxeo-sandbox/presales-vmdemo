@@ -9,6 +9,7 @@ Wrappers around the AWS CLI that resolve an instance identifier (ID, Name, dnsNa
 - `nxpssh.sh` - SSH into an instance, or `scp` files to/from it (`-d` to download instead of upload, `-u` to override the default `ubuntu` OS user).
 - `nxpstart.sh` - Start a stopped instance.
 - `nxpstop.sh` - Stop a running instance.
+- `nxpcert.sh` - Get or renew the Let's Encrypt certificate of an instance whose ports 80/443 are closed. It checks that `<dnsName>.cloud.nuxeo.com` points to the instance, opens TCP 80 to `0.0.0.0/0` in its security group (rule described `TEMP certbot ...`), runs certbot on the instance through EC2 Instance Connect, then removes that rule, also on error or Ctrl-C. `-n` only checks (dry run), `-f` forces a renewal. The AWS session must be allowed to change the security group. Certificates last 90 days and cannot renew automatically while port 80 is closed: run it again before they expire (the login message on the instance shows the expiry date).
 
 # ssh-config
 

@@ -7,6 +7,13 @@
 # Environment variables are passed via the CloudFormation template at
 # Resources.NuxeoInstance.Properties.UserData["Fn::Base64"]["Fn::Sub"]
 
+# This script does not read any shared credential. It prepares the instance
+# (Apache, conf files with placeholders, MongoDB, OpenSearch, Dashboards) but
+# does not build nor start Nuxeo. Then:
+#   1. From your computer: `nxpcert.sh <dnsName>` gets the TLS certificate.
+#   2. On the instance: `finish-nuxeo` asks for the credentials, then
+#      registers, builds and starts Nuxeo.
+
 source /etc/profile.d/load_env.sh
 
 # Variables for this script
@@ -19,6 +26,13 @@ CONF_DIR="${COMPOSE_DIR}/conf"
 NUXEO_ENV="${COMPOSE_DIR}/.env"
 NUXEO_IMAGE="docker-private.packages.nuxeo.com/nuxeo/nuxeo:${NUXEO_VERSION}"
 TMP_DIR="/tmp/nuxeo"
+VMDEMO_RAW="https://raw.githubusercontent.com/nuxeo-sandbox/presales-vmdemo/${NX_BRANCH:-master}/aws/ec2-scripts"
+
+# Value written where a credential is expected; `finish-nuxeo` replaces it.
+PLACEHOLDER="CHANGE_ME"
+
+# Mitigation package, always added to the custom image
+MITIGATION_PACKAGE="security-mitigate-nxeng-1102"
 
 # Variables for `.env`
 STUDIO_USERNAME="nuxeo_presales"
@@ -66,12 +80,8 @@ echo "${LOG_PREFIX} Configure Nuxeo" | tee -a ${INSTALL_LOG}
 # Copy default conf.d files
 cp ${COMPOSE_DIR}/conf.d/* ${CONF_DIR}
 
-# Secrets for instance
-MAIL_PASS=$(aws secretsmanager get-secret-value --secret-id workmail_default_password --region us-west-2 | jq -r '.SecretString|fromjson|.workmail_default_password')
-
-# Content Intelligence credentials for presales-nxai
-CIC_CLIENT_ID=$(aws secretsmanager get-secret-value --secret-id cic_presales_credential --region us-west-2 | jq -r '.SecretString|fromjson|.cic_client_id')
-CIC_CLIENT_SECRET=$(aws secretsmanager get-secret-value --secret-id cic_presales_credential --region us-west-2 | jq -r '.SecretString|fromjson|.cic_client_secret')
+# Credentials (WorkMail, Content Intelligence) are not read from AWS: the conf
+# files get ${PLACEHOLDER}, replaced on the instance by `finish-nuxeo`.
 
 # Handle S3 as needed
 if [[ "${S3BUCKET}" == "Create" ]]; then
@@ -129,7 +139,8 @@ nuxeo.selection.selectAllEnabled=true
 nuxeo.analytics.documentDistribution.disableThreshold=10000
 
 # Mail Configuration
-mail.transport.password=${MAIL_PASS}
+# Password: set with `finish-nuxeo`
+mail.transport.password=${PLACEHOLDER}
 mail.transport.host=smtp.mail.us-east-1.awsapps.com
 mail.transport.port=465
 mail.transport.user=no-reply@nuxeo-demo.awsapps.com
@@ -158,8 +169,9 @@ cat << EOF > ${CONF_DIR}/presales-nxai.conf
 # Nuxeo AI Content Intelligence Config
 nuxeo.hyland.cic.contextEnrichment.baseUrl=https://knowledge-enrichment.ai.experience.hyland.com/latest/api/context-enrichment
 nuxeo.hyland.cic.auth.baseUrl=https://auth.iam.experience.hyland.com/idp
-nuxeo.hyland.cic.enrichment.clientId=${CIC_CLIENT_ID}
-nuxeo.hyland.cic.enrichment.clientSecret=${CIC_CLIENT_SECRET}
+# Client ID and secret: set with `finish-nuxeo`
+nuxeo.hyland.cic.enrichment.clientId=${PLACEHOLDER}
+nuxeo.hyland.cic.enrichment.clientSecret=${PLACEHOLDER}
 nuxeo.ai.contentintelligence.enabled=true
 nuxeo.ai.contentintelligence.documents.enabled=true
 
@@ -215,19 +227,11 @@ EOF
 fi
 
 
-# Register the nuxeo instance
+# Prepare the Studio project and the .env file (no credential: see `finish-nuxeo`)
 echo "$(date) Configure Studio Project [${NX_STUDIO}]" | tee -a ${INSTALL_LOG}
 
 # Home required by 'docker'
 export HOME="/home/ubuntu"
-
-# Get credentials for Studio & Repository
-aws secretsmanager get-secret-value --secret-id connect_shared_presales_credential --region us-west-2 > /root/creds.json
-
-# Log in to docker
-DOCKER_USER=$(jq -r '.SecretString|fromjson|.docker_presales_user' < /root/creds.json)
-DOCKER_PASS=$(jq -r '.SecretString|fromjson|.docker_presales_pwd' < /root/creds.json)
-echo ${DOCKER_PASS} | docker login -u ${DOCKER_USER} --password-stdin docker-private.packages.nuxeo.com 2>&1 | tee -a ${INSTALL_LOG}
 
 STUDIO_PACKAGE=""
 if [ -z "${NX_STUDIO_VER}" ]; then
@@ -252,6 +256,8 @@ AUTO_PACKAGES="${AUTO_PACKAGES} nuxeo-admin-console"
 AUTO_PACKAGES="${AUTO_PACKAGES} nuxeo-search-client-opensearch2"
 # Auto install OpenSearch 2.x audit client
 AUTO_PACKAGES="${AUTO_PACKAGES} nuxeo-audit-opensearch2"
+# Always install the security mitigation package
+AUTO_PACKAGES="${AUTO_PACKAGES} ${MITIGATION_PACKAGE}"
 # Make sure to install S3 plugin if needed
 if [[ "${S3BUCKET}" == "Create" || "${S3BUCKET}" == "Shared" ]]; then
   AUTO_PACKAGES="${AUTO_PACKAGES} amazon-s3-online-storage"
@@ -261,9 +267,8 @@ fi
 ENV_BUILD_PACKAGES="${STUDIO_PACKAGE} ${AUTO_PACKAGES} ${ARENDER_ADDON} ${NUXEO_PACKAGES}"
 ENV_NUXEO_PACKAGES="${STUDIO_PACKAGE}"
 
-# Retreive stored password for `nuxeo_presales`
-CREDENTIALS=$(jq -r '.SecretString|fromjson|.connect_presales_pwd' < /root/creds.json)
-
+# STUDIO_CREDENTIALS is left empty: `finish-nuxeo` sets it (generate_clid.sh
+# refuses to run while it is empty).
 cat << EOF > ${NUXEO_ENV}
 APPLICATION_NAME=${NX_STUDIO}
 PROJECT_NAME=${PROJECT_NAME}
@@ -291,52 +296,43 @@ OPENSEARCH_DASHBOARDS_IMAGE=${OPENSEARCH_DASHBOARDS_IMAGE}
 
 FQDN=${FQDN}
 STUDIO_USERNAME=${STUDIO_USERNAME}
-STUDIO_CREDENTIALS=${CREDENTIALS}
+STUDIO_CREDENTIALS=
 EOF
+chmod 600 ${NUXEO_ENV}
 
 # Make env not as hidden
 ln -s ${NUXEO_ENV} ${COMPOSE_DIR}/env
 
 DOCKERFILE="build_nuxeo/Dockerfile"
 
-# Add newDNS script
-curl https://raw.githubusercontent.com/nuxeo-sandbox/presales-vmdemo/master/aws/ec2-scripts/newDNS.sh > ${TMP_DIR}/newDNS.sh
+# Add newDNS and finish-nuxeo scripts (same branch as this script)
+curl -fsSL ${VMDEMO_RAW}/newDNS.sh -o ${TMP_DIR}/newDNS.sh
 chmod +x ${TMP_DIR}/newDNS.sh
 mv ${TMP_DIR}/newDNS.sh /usr/local/sbin/newDNS.sh
 
-# Fix up permissions
-rm -f /root/creds.json
-chown -R nuxeo:ubuntu ${TMP_DIR}
-chown -R ubuntu:ubuntu ${COMPOSE_DIR} ${HOME}/.docker
+curl -fsSL ${VMDEMO_RAW}/finish-nuxeo.sh -o ${TMP_DIR}/finish-nuxeo
+chmod 755 ${TMP_DIR}/finish-nuxeo
+mv ${TMP_DIR}/finish-nuxeo /usr/local/bin/finish-nuxeo
+if [ ! -s /usr/local/bin/finish-nuxeo ]; then
+  echo "${LOG_PREFIX} ERROR: could not download finish-nuxeo from ${VMDEMO_RAW}" | tee -a ${INSTALL_LOG}
+fi
 
 # Make the `init` folder writable by the container user so it can copy the
 # server's default log4j2.xml out to the host.
 chmod 777 ${COMPOSE_DIR}/init
 
-# Use the source image to register the project
-docker pull --quiet ${NUXEO_IMAGE} 2>&1 | tee -a ${INSTALL_LOG}
+# Start the services that need no credential. Nuxeo itself (private image,
+# Studio registration, build) is done by `finish-nuxeo`.
+echo "${LOG_PREFIX} Start MongoDB, OpenSearch and Dashboards" | tee -a ${INSTALL_LOG}
+docker compose --project-directory ${COMPOSE_DIR} --ansi never pull mongo opensearch dashboards 2>&1 | tee -a ${INSTALL_LOG}
+docker compose --project-directory ${COMPOSE_DIR} --ansi never up --detach --no-color mongo opensearch dashboards 2>&1 | tee -a ${INSTALL_LOG}
 
-# Auto-start if Studio project defined
-if [ -n "${NX_STUDIO}" ]; then
-  echo "Registering Nuxeo..." | tee -a ${INSTALL_LOG}
-  sh -c "cd ${COMPOSE_DIR} && ./generate_clid.sh"
+# Fix up permissions (after the docker commands, so `docker login` works later
+# for the ubuntu user)
+mkdir -p ${HOME}/.docker
+chown -R nuxeo:ubuntu ${TMP_DIR}
+chown -R ubuntu:ubuntu ${COMPOSE_DIR} ${HOME}/.docker
 
-  # Build / Pull images
-  echo "Pulling other images..." | tee -a ${INSTALL_LOG}
-  docker compose --project-directory ${COMPOSE_DIR} --ansi never pull --ignore-buildable | tee -a ${INSTALL_LOG}
-
-  if [[ "${AUTO_START}" == "true" ]]; then
-    echo "Building images..." | tee -a ${INSTALL_LOG}
-    docker compose --project-directory ${COMPOSE_DIR} --ansi never build --progress plain 2>&1 | tee -a ${INSTALL_LOG}
-
-    echo "Starting Nuxeo stack" | tee -a ${INSTALL_LOG}
-    docker compose --project-directory ${COMPOSE_DIR} --ansi never up --detach --no-color 2>&1 | tee -a ${INSTALL_LOG}
-  fi
-
-  # Fix up permissions
-  chown -R ubuntu:ubuntu ${HOME}/.docker
-
-fi
 echo "${LOG_PREFIX} Configure Nuxeo => DONE" | tee -a ${INSTALL_LOG}
 
 echo "${LOG_PREFIX} Install Misc." | tee -a ${INSTALL_LOG}
@@ -435,17 +431,51 @@ a2enmod proxy proxy_http rewrite ssl headers
 a2dissite 000-default
 a2ensite nuxeo
 
-KIBANA_PASS=$(aws secretsmanager get-secret-value --secret-id kibana_default_password --region us-west-2 | jq -r '.SecretString|fromjson|.kibana_default_password')
-htpasswd -b -c /etc/apache2/passwords kibana "${KIBANA_PASS}"
+# Basic auth for /dashboards: random password, unique to this instance
+DASHBOARDS_PASS=$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9' | head -c 20)
+printf '%s\n' "${DASHBOARDS_PASS}" | htpasswd -i -c /etc/apache2/passwords kibana
+(
+  umask 077
+  printf 'URL:      https://%s/dashboards/\nUser:     kibana\nPassword: %s\n' "${FQDN}" "${DASHBOARDS_PASS}" > /home/ubuntu/dashboards-password
+)
+chown ubuntu:ubuntu /home/ubuntu/dashboards-password
+unset DASHBOARDS_PASS
 apache2ctl -k graceful
 
 # Restart apache
 echo "Restarting Apache"
 systemctl restart apache2
 
-# Enable SSL certs
-echo "${LOG_PREFIX} Enable Certbot Certificate" | tee -a ${INSTALL_LOG}
-certbot -q --apache --redirect --hsts --uir --agree-tos -m wwpresalesdemos@hyland.com -d ${FQDN} | tee -a ${INSTALL_LOG}
+# No certificate here: ports 80/443 are closed. From your computer, run
+# `nxpcert.sh <dnsName>`: it opens port 80 for the time certbot needs, then
+# closes it.
+echo "${LOG_PREFIX} TLS certificate: run nxpcert.sh ${DNS_NAME} from your computer" | tee -a ${INSTALL_LOG}
+
+# Login message: what is left to do on this instance
+cat << 'EOF' > /usr/local/bin/nx-setup-status
+#!/bin/bash
+# Shows what is left to do on this instance (called from ~/.profile).
+source /etc/profile.d/load_env.sh
+FQDN="${DNS_NAME}.cloud.nuxeo.com"
+END_DATE=$(timeout 5 openssl s_client -connect 127.0.0.1:443 -servername "${FQDN}" </dev/null 2>/dev/null \
+  | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+echo
+if [ -z "${END_DATE}" ]; then
+  echo "TLS certificate: none yet. From your computer, run: nxpcert.sh ${DNS_NAME}"
+else
+  DAYS=$(( ($(date -d "${END_DATE}" +%s) - $(date +%s)) / 86400 ))
+  if [ "${DAYS}" -lt 30 ]; then
+    echo "TLS certificate: expires in ${DAYS} days (${END_DATE}). From your computer, run: nxpcert.sh ${DNS_NAME}"
+  else
+    echo "TLS certificate: valid until ${END_DATE} (${DAYS} days)"
+  fi
+fi
+if [ ! -f /home/ubuntu/.finish-nuxeo-done ]; then
+  echo "Nuxeo is not set up yet: run finish-nuxeo"
+fi
+echo
+EOF
+chmod 755 /usr/local/bin/nx-setup-status
 
 echo "${LOG_PREFIX} Setup profile, ubuntu, etc." | tee -a ${INSTALL_LOG}
 
@@ -471,6 +501,7 @@ alias nxenv='vim ${COMPOSE_DIR}/.env'
 alias nxconf='vim ${CONF_DIR}/system.conf'
 
 figlet $FQDN
+nx-setup-status
 EOF
 
 # Set up vim for ubuntu user

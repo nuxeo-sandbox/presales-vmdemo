@@ -79,15 +79,6 @@
       "Default": 40,
       "Description": "Disk size (in GB) for root volume of EC2 instance."
     },
-    "AutoStart": {
-      "Type": "String",
-      "Description": "Auto-start NEV; if false, you need to log into your instance to start NEV",
-      "AllowedValues": [
-        "true",
-        "false"
-      ],
-      "Default": "true"
-    },
     "GitBranch": {
       "Type": "String",
       "Default": "master",
@@ -318,7 +309,7 @@
         "UserData": {
           "Fn::Base64": {
             "Fn::Sub": [
-              "#!/bin/bash\n\nwget https://raw.githubusercontent.com/nuxeo-sandbox/presales-vmdemo/${branch}/aws/ec2-scripts/setup-nev.sh\necho export STACK_ID=${stack} DNS_NAME=${dnsName} REGION=${region} NEV_VERSION=${nevVersion} NUXEO_URL=${nuxeoUrl} NUXEO_SECRET=${nuxeoSecret} AUTO_START=${autoStart} >> /etc/profile.d/load_env.sh\nbash setup-nev.sh\n",
+              "#!/bin/bash\n\nwget https://raw.githubusercontent.com/nuxeo-sandbox/presales-vmdemo/${branch}/aws/ec2-scripts/setup-nev.sh\necho export STACK_ID=${stack} DNS_NAME=${dnsName} REGION=${region} NEV_VERSION=${nevVersion} NUXEO_URL=${nuxeoUrl} NUXEO_SECRET=${nuxeoSecret} NEV_BRANCH=${branch} >> /etc/profile.d/load_env.sh\nbash setup-nev.sh\n",
               {
                 "stack": {
                   "Ref": "AWS::StackName"
@@ -345,9 +336,6 @@
                 },
                 "nevVersion": {
                   "Ref": "NEVVersion"
-                },
-                "autoStart": {
-                  "Ref": "AutoStart"
                 },
                 "nuxeoSecret": {
                   "Ref": "NuxeoSecret"
@@ -396,18 +384,6 @@
                 "defaultSG"
               ]
             }
-          },
-          {
-            "IpProtocol": "tcp",
-            "FromPort": "80",
-            "ToPort": "80",
-            "CidrIp": "0.0.0.0/0"
-          },
-          {
-            "IpProtocol": "tcp",
-            "FromPort": "443",
-            "ToPort": "443",
-            "CidrIp": "0.0.0.0/0"
           }
         ],
         "Tags": [
@@ -504,38 +480,6 @@
           }
         ]
       }
-    },
-    "InstanceSharedResourcePolicy": {
-      "Type": "AWS::IAM::Policy",
-      "Properties": {
-        "PolicyName": {
-          "Fn::Sub": [
-            "${name}-shared-resource-instance-policy",
-            {
-              "name": {
-                "Ref": "ResourcePrefix"
-              }
-            }
-          ]
-        },
-        "PolicyDocument": {
-          "Version": "2012-10-17",
-          "Statement": [
-            {
-              "Effect": "Allow",
-              "Action": "secretsmanager:GetSecretValue",
-              "Resource": [
-                "arn:aws:secretsmanager:us-west-2:311032021612:secret:connect_shared_presales_credential-D1gcYT"
-              ]
-            }
-          ]
-        },
-        "Roles": [
-          {
-            "Ref": "InstanceRole"
-          }
-        ]
-      }
     }
   },
   "Outputs": {
@@ -543,6 +487,36 @@
       "Description": "NEV Instance ID",
       "Value": {
         "Ref": "NEVInstance"
+      }
+    },
+    "SecurityGroupId": {
+      "Description": "Security group of the NEV instance (only SSH from EC2 Instance Connect is open; add your IP on 443)",
+      "Value": {
+        "Fn::GetAtt": [
+          "NuxeoSecurity",
+          "GroupId"
+        ]
+      }
+    },
+    "NextSteps": {
+      "Description": "What to do once the stack is created",
+      "Value": {
+        "Fn::Sub": [
+          "1. nxpssh.sh ${name}, wait for 'Complete' in /var/log/nev_install.log. 2. From your computer: nxpcert.sh ${name}. 3. On the instance: finish-nev. 4. Allow your IP on 443.",
+          {
+            "name": {
+              "Fn::If": [
+                "HasDnsName",
+                {
+                  "Ref": "DnsName"
+                },
+                {
+                  "Ref": "ResourcePrefix"
+                }
+              ]
+            }
+          }
+        ]
       }
     },
     "SshCommand": {

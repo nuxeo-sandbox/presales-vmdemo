@@ -2,6 +2,8 @@
 
 Cloud deployment resources used by the Nuxeo Presales Team. These are provided for inspiration and we encourage developers to use them as code samples and learning resources.
 
+For Nuxeo Presales, see the wiki for the whole procedure.
+
 # Requirements
 
 * Nuxeo LTS 2025

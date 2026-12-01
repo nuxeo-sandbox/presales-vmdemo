@@ -4,6 +4,12 @@
 # You can tail -F /var/log/nev_install.log to see basic install progress
 # You can tail -F /var/log/syslog to see the full startup and check for errors
 
+# This script does not read any shared credential and does not pull nor start
+# NEV (private images). Then:
+#   1. From your computer: `nxpcert.sh <dnsName>` gets the TLS certificate.
+#   2. On the instance: `finish-nev` logs in to the NEV registry, pulls and
+#      starts NEV.
+
 source /etc/profile.d/load_env.sh
 
 # Variables for installation
@@ -13,6 +19,7 @@ LOG_PREFIX="NPIS:"
 COMPOSE_REPO="https://github.com/nuxeo-sandbox/nuxeo-presales-nev"
 COMPOSE_DIR="/home/ubuntu/nuxeo-presales-nev"
 NEV_ENV="${COMPOSE_DIR}/.env"
+VMDEMO_RAW="https://raw.githubusercontent.com/nuxeo-sandbox/presales-vmdemo/${NEV_BRANCH:-master}/aws/ec2-scripts"
 
 # Start of installation script
 echo "Nuxeo Presales Installation Script (NPIS): Starting [${STACK_ID}]" > ${INSTALL_LOG}
@@ -43,14 +50,6 @@ echo "${LOG_PREFIX} Install NEV" | tee -a ${INSTALL_LOG}
 # Home required by 'docker'
 export HOME="/home/ubuntu"
 
-# Get credentials for Docker Repository
-aws secretsmanager get-secret-value --secret-id connect_shared_presales_credential --region us-west-2 > /root/creds.json
-
-# Log in to docker
-DOCKER_USER=$(jq -r '.SecretString|fromjson|.docker_presales_user' < /root/creds.json)
-DOCKER_PASS=$(jq -r '.SecretString|fromjson|.docker_presales_pwd' < /root/creds.json)
-echo ${DOCKER_PASS} | docker login -u ${DOCKER_USER} --password-stdin docker-arender.packages.nuxeo.com 2>&1 | tee -a ${INSTALL_LOG}
-
 # Check if NUXEO_SECRET is a SecretsManager ARN
 # If so, retrieve secret and set to NUXEO_SECRET
 if [[ "$NUXEO_SECRET" == *"aws:secretsmanager"* ]]; then
@@ -66,21 +65,22 @@ ENV_NUXEO_URL=${NUXEO_URL}
 # Nuxeo Server Oauth token
 ENV_NUXEO_SECRET=${NUXEO_SECRET}
 EOF
+chmod 600 ${NEV_ENV}
+
+# Add finish-nev script (same branch as this script)
+curl -fsSL ${VMDEMO_RAW}/finish-nev.sh -o /tmp/finish-nev
+chmod 755 /tmp/finish-nev
+mv /tmp/finish-nev /usr/local/bin/finish-nev
+if [ ! -s /usr/local/bin/finish-nev ]; then
+  echo "${LOG_PREFIX} ERROR: could not download finish-nev from ${VMDEMO_RAW}" | tee -a ${INSTALL_LOG}
+fi
 
 # Fix up permissions
-rm -f /root/creds.json
+mkdir -p ${HOME}/.docker
 chown -R ubuntu:ubuntu ${COMPOSE_DIR} ${HOME}/.docker
 
-cd ${COMPOSE_DIR}
-
-#  Pull images
-echo "${LOG_PREFIX} Pulling images..." | tee -a ${INSTALL_LOG}
-docker compose --ansi never pull | tee -a ${INSTALL_LOG}
-
-if [[ "${AUTO_START}" == "true" ]]; then
-  echo "${LOG_PREFIX} Start NEV..." | tee -a ${INSTALL_LOG}
-  docker compose --ansi never up --detach --no-color 2>&1 | tee -a ${INSTALL_LOG}
-fi
+# NEV images are private: `finish-nev` logs in, pulls and starts them.
+echo "${LOG_PREFIX} NEV images not pulled: run finish-nev on the instance" | tee -a ${INSTALL_LOG}
 
 echo "${LOG_PREFIX} Install Misc." | tee -a ${INSTALL_LOG}
 # Update some defaults
@@ -133,9 +133,36 @@ apache2ctl -k graceful
 echo "Restarting Apache"
 systemctl restart apache2
 
-# Enable SSL certs
-echo "${LOG_PREFIX} Enable Certbot Certificate" | tee -a ${INSTALL_LOG}
-certbot -q --apache --redirect --hsts --uir --agree-tos -m wwpresalesdemos@hyland.com -d ${FQDN} | tee -a ${INSTALL_LOG}
+# No certificate here: ports 80/443 are closed. From your computer, run
+# `nxpcert.sh <dnsName>`: it opens port 80 for the time certbot needs, then
+# closes it.
+echo "${LOG_PREFIX} TLS certificate: run nxpcert.sh ${DNS_NAME} from your computer" | tee -a ${INSTALL_LOG}
+
+# Login message: what is left to do on this instance
+cat << 'EOF' > /usr/local/bin/nx-setup-status
+#!/bin/bash
+# Shows what is left to do on this instance (called from ~/.profile).
+source /etc/profile.d/load_env.sh
+FQDN="${DNS_NAME}.cloud.nuxeo.com"
+END_DATE=$(timeout 5 openssl s_client -connect 127.0.0.1:443 -servername "${FQDN}" </dev/null 2>/dev/null \
+  | openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2)
+echo
+if [ -z "${END_DATE}" ]; then
+  echo "TLS certificate: none yet. From your computer, run: nxpcert.sh ${DNS_NAME}"
+else
+  DAYS=$(( ($(date -d "${END_DATE}" +%s) - $(date +%s)) / 86400 ))
+  if [ "${DAYS}" -lt 30 ]; then
+    echo "TLS certificate: expires in ${DAYS} days (${END_DATE}). From your computer, run: nxpcert.sh ${DNS_NAME}"
+  else
+    echo "TLS certificate: valid until ${END_DATE} (${DAYS} days)"
+  fi
+fi
+if [ ! -f /home/ubuntu/.finish-nev-done ]; then
+  echo "NEV is not set up yet: run finish-nev"
+fi
+echo
+EOF
+chmod 755 /usr/local/bin/nx-setup-status
 
 echo "${LOG_PREFIX} Setup profile, ubuntu, etc." | tee -a ${INSTALL_LOG}
 
@@ -156,6 +183,7 @@ source ${COMPOSE_DIR}/aliases.sh
 alias nev='make -e -f ${COMPOSE_DIR}/Makefile'
 
 figlet $FQDN
+nx-setup-status
 EOF
 
 # Set up vim for ubuntu user
