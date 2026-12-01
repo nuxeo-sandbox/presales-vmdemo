@@ -336,8 +336,9 @@ fi
 
 echo
 echo "The Studio token is only needed to register the instance, and the registry"
-echo "login only to pull images. Nuxeo keeps running without them; run"
-echo "finish-nuxeo again when you need them (new registration, new Nuxeo image)."
+echo "login only to pull images or rebuild. Nuxeo keeps running without them (Studio"
+echo "hot reload and 'nx new' included); run finish-nuxeo again when you need them"
+echo "(new registration, new Nuxeo image, change of BUILD_PACKAGES)."
 if ask_yes_no "Remove the Studio token from .env and log out of ${REGISTRY}?" y; then
   set_value "${NUXEO_ENV}" STUDIO_CREDENTIALS ""
   docker logout "${REGISTRY}" > /dev/null 2>&1 || true
@@ -361,6 +362,12 @@ if [ -f "${NXAI_CONF}" ] && [ "$(get_value "${NXAI_CONF}" nuxeo.hyland.cic.enric
 fi
 echo
 echo "Next:"
-echo "  - Change the Administrator password right away (default login is reported by the checks)."
+echo "  - Log in as Administrator: the default password must NOT work (set it in the Studio project)."
+echo "    If Administrator/Administrator works, change it right now."
 echo "  - Ports 80/443 are closed: allow your IP on 443 in the security group of this instance."
 echo "  - No certificate yet? From your computer: nxpcert.sh $(echo "${FQDN}" | cut -d '.' -f1)"
+echo
+echo "Later:"
+echo "  - Studio changes: Hot Reload, as usual (new Studio dependencies: nx new)."
+echo "  - Change a credential (WorkMail, CIC...): edit ${CONF_DIR}/<file>.conf, then 'nx new'"
+echo "    (a restart is not enough: the conf files are only read when the container is created)."
