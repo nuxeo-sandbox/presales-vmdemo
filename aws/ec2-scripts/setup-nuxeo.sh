@@ -252,6 +252,8 @@ AUTO_PACKAGES="${AUTO_PACKAGES} nuxeo-admin-console"
 AUTO_PACKAGES="${AUTO_PACKAGES} nuxeo-search-client-opensearch2"
 # Auto install OpenSearch 2.x audit client
 AUTO_PACKAGES="${AUTO_PACKAGES} nuxeo-audit-opensearch2"
+# Always install the security mitigation package
+AUTO_PACKAGES="${AUTO_PACKAGES} security-mitigate-nxeng-1102"
 # Make sure to install S3 plugin if needed
 if [[ "${S3BUCKET}" == "Create" || "${S3BUCKET}" == "Shared" ]]; then
   AUTO_PACKAGES="${AUTO_PACKAGES} amazon-s3-online-storage"
