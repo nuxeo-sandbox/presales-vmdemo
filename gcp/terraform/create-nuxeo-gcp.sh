@@ -29,9 +29,12 @@ done
 # Customer
 # ========
 nx_customer="${NX_CUSTOMER:-}"
-# Required, loop until we get a value.
-while [ -z "${nx_customer}" ]
+# Required, loop until we get a valid GCP label value.
+while [[ ! "${nx_customer}" =~ ^[a-z0-9_-]{1,63}$ ]]
 do
+  if [ -n "${nx_customer}" ]; then
+    echo "Invalid customer name '${nx_customer}': use only lowercase letters, numbers, underscores and dashes (max 63 characters)."
+  fi
   read -p "Customer name or 'generic': " nx_customer
 done
 
