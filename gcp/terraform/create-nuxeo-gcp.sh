@@ -101,6 +101,16 @@ then
   esac
 fi
 
+# Disk size
+# =========
+NX_DISK_SIZE_DEFAULT=50
+nx_disk_size="${NX_DISK_SIZE:-}"
+if [ -z "${nx_disk_size}" ]
+then
+  read -p "Disk size in GB [${NX_DISK_SIZE_DEFAULT}]: " nx_disk_size
+  nx_disk_size=${nx_disk_size:-${NX_DISK_SIZE_DEFAULT}}
+fi
+
 # Automatically start Nuxeo?
 # ==========================
 NX_AUTO_START_DEFAULT=true
@@ -186,6 +196,14 @@ then
     read -p "NEV Version: [${NEV_DEFAULT}]: " nev_version
     nev_version=${nev_version:-${NEV_DEFAULT}}
   fi
+
+  NX_NEV_DISK_SIZE_DEFAULT=40
+  nx_nev_disk_size="${NX_NEV_DISK_SIZE:-}"
+  if [ -z "${nx_nev_disk_size}" ]
+  then
+    read -p "NEV disk size in GB [${NX_NEV_DISK_SIZE_DEFAULT}]: " nx_nev_disk_size
+    nx_nev_disk_size=${nx_nev_disk_size:-${NX_NEV_DISK_SIZE_DEFAULT}}
+  fi
 fi
 
 # Control auto shutdown
@@ -210,6 +228,7 @@ params=(
   -var="nuxeo_version=${nx_nuxeo_version}"
   -var="nuxeo_zone=${nx_zone}"
   -var="machine_type=${nx_machine_type}"
+  -var="disk_size=${nx_disk_size}"
   -var="with_nev=${nx_use_nev}"
   -var="dns_name=${nx_dns_name}"
   -var="nuxeo_keep_alive=${nx_keep_alive}"
@@ -218,7 +237,7 @@ params=(
 )
 if ${nx_use_nev}
 then
-  params+=( -var="nev_version=${nev_version}" )
+  params+=( -var="nev_version=${nev_version}" -var="nev_disk_size=${nx_nev_disk_size}" )
 fi
 
 # ==============================================================================
@@ -231,12 +250,14 @@ echo "Customer:         ${nx_customer}"
 echo "Nuxeo version:    ${nx_nuxeo_version}"
 echo "Deployment zone:  ${nx_zone}"
 echo "Machine type:     ${nx_machine_type}"
+echo "Disk size (GB):   ${nx_disk_size}"
 echo "DNS name:         ${nx_dns_name}"
 echo "NPD branch:       ${nx_npd_branch}"
 echo "Deploy NEV?       ${nx_use_nev}"
 if ${nx_use_nev}
 then
   echo "NEV version:      ${nev_version}"
+  echo "NEV disk (GB):    ${nx_nev_disk_size}"
 fi
 echo "Keep alive until: ${nx_keep_alive}"
 echo "Workspace name:   ${workspace_name}"

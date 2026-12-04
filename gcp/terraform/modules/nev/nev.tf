@@ -51,6 +51,12 @@ variable "nev_zone" {
   default     = "us-central1-a"
 }
 
+variable "disk_size" {
+  type        = number
+  description = "Boot disk size (in GB) for the NEV instance"
+  default     = 40
+}
+
 resource "google_service_account" "service_account" {
   account_id   = "nxp-${var.stack_name}"
   display_name = "Service Account for the ${var.stack_name} nev instance"
@@ -106,6 +112,7 @@ resource "google_compute_instance" "nev_instance" {
   boot_disk {
     initialize_params {
       image = "nuxeo-presales-ubuntu-24-04-20240717020314"
+      size  = var.disk_size
     }
   }
 
