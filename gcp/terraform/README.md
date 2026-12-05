@@ -126,6 +126,12 @@ terraform apply --destroy -var="stack_name=my-stack-name"
 
 Note: `terraform apply --destroy` will prompt for any variable values that don't have a default. Other than the stack name, you can just press enter or, if the value can't be null, you can enter junk. Cf. https://github.com/hashicorp/terraform/issues/23552 and https://github.com/hashicorp/terraform/pull/29291
 
+Delete the stack's binaries from the shared bucket:
+
+```bash
+gcloud storage rm --recursive gs://nuxeo-demo-shared-bucket-us/<stack_name>/
+```
+
 If you're done with this project, delete the Workspace:
 
 ```bash
