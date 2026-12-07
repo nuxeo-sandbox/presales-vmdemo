@@ -6,7 +6,12 @@ Tooling to automate the creation of a Nuxeo demo instance on GCP via [Terraform]
 
 Install [Terraform CLI](https://developer.hashicorp.com/terraform/tutorials/gcp-get-started/install-cli).
 
-For Hyland team members, use `gcloud auth application-default login` to set/refresh the GCP credentials on your computer.
+For Hyland team members, use these commands to set/refresh the GCP credentials on your computer:
+
+```bash
+gcloud auth login                     # Credentials for gcloud CLI commands
+gcloud auth application-default login # Credentials for Terraform
+```
 
 Install tooling:
 
@@ -43,11 +48,13 @@ Var | Purpose | Default
 `NX_ZONE` | Deployment zone | `us-central1-a`
 `NX_NUXEO_VERSION` | Nuxeo Docker image version | `2025`
 `NX_MACHINE_TYPE` | Compute Engine instance type | `e2-standard-2`
+`NX_DISK_SIZE` | Boot disk size (in GB) for the Nuxeo instance | `50`
 `NX_AUTO_START` | Start Nuxeo stack after instance creation | `true`
 `NX_DNS_NAME` | URL i.e. `NX_DNS_NAME.gcp.cloud.nuxeo.com` | `$NX_STACK_NAME`
 `NX_NPD_BRANCH` | Branch of `nuxeo-presales-docker` to use | `master`
 `NX_USE_NEV` | Deploy NEV? | `false`
 `NX_NEV_VERSION` | Version of NEV to deploy | `2025.2.0`
+`NX_NEV_DISK_SIZE` | Boot disk size (in GB) for the NEV instance | `40`
 `NX_KEEP_ALIVE` | Control auto shutdown | `20h00m`
 
 Don't forget to make the script executable if needed:
@@ -75,9 +82,11 @@ nuxeo_version | Nuxeo Docker image version |
 nx_studio | Nuxeo Studio Project ID | n/a
 nuxeo_zone | Deployment zone | us-central1-a
 machine_type | Compute Engine instance type | e2-standard-2
+disk_size | Boot disk size (in GB) for the Nuxeo instance | 50
 auto_start | Start Nuxeo stack after instance creation | true
 with_nev | Deploy NEV? | false
 nev_version | Version of NEV to deploy | 2025.2.0
+nev_disk_size | Boot disk size (in GB) for the NEV instance | 40
 nuxeo_keep_alive | Control auto shutdown | 20h00m
 customer | Prospect company name or 'generic' | n/a
 npd_branch | Branch of `nuxeo-presales-docker` to use | `master`
@@ -121,6 +130,12 @@ terraform apply --destroy -var="stack_name=my-stack-name"
 ```
 
 Note: `terraform apply --destroy` will prompt for any variable values that don't have a default. Other than the stack name, you can just press enter or, if the value can't be null, you can enter junk. Cf. https://github.com/hashicorp/terraform/issues/23552 and https://github.com/hashicorp/terraform/pull/29291
+
+Delete the stack's binaries from the shared bucket:
+
+```bash
+gcloud storage rm --recursive gs://nuxeo-demo-shared-bucket-us/<stack_name>/
+```
 
 If you're done with this project, delete the Workspace:
 

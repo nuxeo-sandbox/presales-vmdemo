@@ -87,6 +87,18 @@ variable "machine_type" {
   default     = "e2-standard-2"
 }
 
+variable "disk_size" {
+  type        = number
+  description = "Boot disk size (in GB) for the Nuxeo instance"
+  default     = 50
+}
+
+variable "nev_disk_size" {
+  type        = number
+  description = "Boot disk size (in GB) for the NEV instance"
+  default     = 40
+}
+
 variable "npd_branch" {
   type        = string
   description = "Branch of nuxeo-presales-docker to use"
@@ -200,6 +212,7 @@ resource "google_compute_instance" "nuxeo_instance" {
   boot_disk {
     initialize_params {
       image = "nuxeo-presales-ubuntu-24-04-20240717020314"
+      size  = var.disk_size
     }
   }
 
@@ -228,4 +241,5 @@ module "nev" {
   nuxeo_secret     = random_password.nuxeo_secret.result
   nuxeo_keep_alive = "${var.nuxeo_keep_alive}"
   nev_zone         = "${var.nuxeo_zone}"
+  disk_size        = var.nev_disk_size
 }

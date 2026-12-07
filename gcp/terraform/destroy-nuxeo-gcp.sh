@@ -32,6 +32,9 @@ nx_customer="bar"
 # Reassign just for readability and clarity.
 workspace_name=${nx_stack_name}
 
+# Binary store location, must match setup-nuxeo.sh
+bucket_url="gs://nuxeo-demo-shared-bucket-us/${nx_stack_name}/"
+
 # params are printed to the screen and passed to Terraform; best to store in an array
 params=(
   -var="stack_name=${nx_stack_name}"
@@ -45,11 +48,13 @@ params=(
 echo
 echo "Stack name:       ${nx_stack_name}"
 echo "Workspace name:   ${workspace_name}"
+echo "Binary store:     ${bucket_url}"
 
 echo
 echo "Here's what will be executed:"
 echo
 echo "> terraform apply --destroy ${params[@]}"
+echo "> gcloud storage rm --recursive ${bucket_url}"
 echo "> terraform workspace select default"
 echo "> terraform workspace delete ${workspace_name}"
 
@@ -66,6 +71,10 @@ echo
 # ==============================================================================
 # Do the things
 # ==============================================================================
-terraform apply --destroy ${params[@]}
+# Only delete binaries if the destroy succeeded and the stack has any.
+if terraform apply --destroy ${params[@]} && gcloud storage ls "${bucket_url}" > /dev/null 2>&1
+then
+  gcloud storage rm --recursive "${bucket_url}"
+fi
 terraform workspace select default
 terraform workspace delete ${workspace_name}

@@ -125,7 +125,7 @@ async function listInstancesToStop(projectId) {
             //console.log("label before: " + label);
             let labelUpdated = label;
             if(REGEX_TIME.test(label)) {
-              labelUpdated = prefixTimeWithDate(label, now);
+              labelUpdated = prefixTimeWithDate(label, now, zoneTimeZone);
             } else if(REGEX_DATE_AND_TIME.test(label)) {
               labelUpdated = backToISO(label);
             } else if(label !== "true") {// Not a date, not "true"
@@ -169,19 +169,9 @@ async function listInstancesToStop(projectId) {
   return instancesToStop;
 }
 
-function prefixTimeWithDate (aStr, aDate) {
-  let year = aDate.getFullYear();
-  let month = aDate.getMonth() + 1;
-  if (month < 10) {
-    month = "0" + month;
-  }
-
-  let date = aDate.getDate();
-  if (date < 10) {
-    date = "0" + date;
-  }
-
-  let result = `${year}-${month}-${date}T${aStr}`;
+function prefixTimeWithDate (aStr, aDate, timeZone) {
+  let localDate = moment(aDate).tz(timeZone).format("YYYY-MM-DD");
+  let result = `${localDate}T${aStr}`;
   return backToISO(result);
 }
 
