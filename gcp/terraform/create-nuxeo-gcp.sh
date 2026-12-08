@@ -188,8 +188,7 @@ fi
 # ===========
 if ${nx_use_nev}
 then
-  # Default is 2025.2.0
-  NEV_DEFAULT=2025.2.0
+  NEV_DEFAULT=2026.4.0
   nev_version="${NX_NEV_VERSION:-}"
   if [ -z "${nev_version}" ]
   then

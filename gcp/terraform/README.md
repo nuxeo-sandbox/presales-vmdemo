@@ -53,7 +53,7 @@ Var | Purpose | Default
 `NX_DNS_NAME` | URL i.e. `NX_DNS_NAME.gcp.cloud.nuxeo.com` | `$NX_STACK_NAME`
 `NX_NPD_BRANCH` | Branch of `nuxeo-presales-docker` to use | `master`
 `NX_USE_NEV` | Deploy NEV? | `false`
-`NX_NEV_VERSION` | Version of NEV to deploy | `2025.2.0`
+`NX_NEV_VERSION` | Version of NEV to deploy | `2026.4.0`
 `NX_NEV_DISK_SIZE` | Boot disk size (in GB) for the NEV instance | `40`
 `NX_KEEP_ALIVE` | Control auto shutdown | `20h00m`
 
@@ -85,7 +85,7 @@ machine_type | Compute Engine instance type | e2-standard-2
 disk_size | Boot disk size (in GB) for the Nuxeo instance | 50
 auto_start | Start Nuxeo stack after instance creation | true
 with_nev | Deploy NEV? | false
-nev_version | Version of NEV to deploy | 2025.2.0
+nev_version | Version of NEV to deploy | 2026.4.0
 nev_disk_size | Boot disk size (in GB) for the NEV instance | 40
 nuxeo_keep_alive | Control auto shutdown | 20h00m
 customer | Prospect company name or 'generic' | n/a

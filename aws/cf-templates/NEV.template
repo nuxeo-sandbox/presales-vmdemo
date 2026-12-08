@@ -58,7 +58,7 @@
     },
     "NEVVersion": {
       "Type": "String",
-      "Default": "2025.2.0",
+      "Default": "2026.4.0",
       "Description": "https://doc.nuxeo.com/nxdoc/nuxeo-enhanced-viewer-release-notes/"
     },
     "NuxeoSecret": {
