@@ -211,7 +211,7 @@ resource "google_compute_instance" "nuxeo_instance" {
 
   boot_disk {
     initialize_params {
-      image = "nuxeo-presales-ubuntu-24-04-20240717020314"
+      image = "nuxeo-presales-ubuntu-24-04-20261208180419"
       size  = var.disk_size
     }
   }

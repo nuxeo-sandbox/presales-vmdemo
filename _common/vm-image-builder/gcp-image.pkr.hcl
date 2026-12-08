@@ -11,7 +11,8 @@ locals { timestamp = regex_replace(timestamp(), "[- TZ:]", "") }
 
 source "googlecompute" "nuxeo" {
   project_id = "nuxeo-presales-apis"
-  source_image = "ubuntu-2404-noble-amd64-v20240711"
+  source_image_family = "ubuntu-2404-lts-amd64"
+  source_image_project_id = ["ubuntu-os-cloud"]
   zone = "us-central1-a"
   network = "nuxeo-demo-instances"
   use_internal_ip = true
