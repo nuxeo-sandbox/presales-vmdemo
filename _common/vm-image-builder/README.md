@@ -1,6 +1,6 @@
 ## Description
 
-[packer](https://developer.hashicorp.com/packer) template to automate the creation of AMI images with all the required packages pre-installed
+[packer](https://developer.hashicorp.com/packer) template to automate the creation of AMI/images with all the required packages pre-installed for Nuxeo presales demos.
 
 ## How to build
 
