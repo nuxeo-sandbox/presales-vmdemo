@@ -37,3 +37,4 @@ terraform.tfstate.backup
 .aws-sam
 Local
 dev_null
+*.log
