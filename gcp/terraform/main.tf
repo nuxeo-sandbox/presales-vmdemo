@@ -237,7 +237,7 @@ module "nev" {
   nev_version      = "${var.nev_version}"
   stack_name       = "${var.stack_name}-nev"
   dns_name         = "${local.dns_name}-nev"
-  nuxeo_url        = "https://${local.dns_name}.gcp.cloud.nuxeo.com"
+  nuxeo_url        = "https://${local.dns_name}.gcp.cloud.nuxeo.com/nuxeo"
   nuxeo_secret     = random_password.nuxeo_secret.result
   nuxeo_keep_alive = "${var.nuxeo_keep_alive}"
   nev_zone         = "${var.nuxeo_zone}"
