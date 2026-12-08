@@ -17,6 +17,9 @@ NUXEO_SECRET=$(curl http://metadata.google.internal/computeMetadata/v1/instance/
 NUXEO_URL=$(curl http://metadata.google.internal/computeMetadata/v1/instance/attributes/nuxeo-url -H "Metadata-Flavor: Google")
 NEV_VERSION=$(curl http://metadata.google.internal/computeMetadata/v1/instance/attributes/nev-version -H "Metadata-Flavor: Google")
 
+# Access token for the instance service account, used to read secrets from Secret Manager
+ACCESS_TOKEN=$(curl -sS -f http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token -H "Metadata-Flavor: Google" | jq -r '.access_token')
+
 # Install script
 
 # Installation can take time.
@@ -60,7 +63,7 @@ echo "${INSTALL_LOG_PREFIX} Install NEV" | tee -a ${INSTALL_LOG}
 export HOME="/home/ubuntu"
 
 # Get credentials for Docker Repository
-gcloud secrets versions access latest --secret nuxeo-presales-connect --project nuxeo-presales-apis > /root/creds.json
+curl -sS -f "https://secretmanager.googleapis.com/v1/projects/nuxeo-presales-apis/secrets/nuxeo-presales-connect/versions/latest:access" -H "Authorization: Bearer ${ACCESS_TOKEN}" | jq -r '.payload.data' | base64 -d > /root/creds.json
 
 # Log in to docker
 DOCKER_USER=$(jq -r '.docker_presales_user' < /root/creds.json)

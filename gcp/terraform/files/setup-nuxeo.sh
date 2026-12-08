@@ -19,8 +19,11 @@ NUXEO_SECRET=$(curl http://metadata.google.internal/computeMetadata/v1/instance/
 MAKE_NEV=$(curl http://metadata.google.internal/computeMetadata/v1/instance/attributes/with-nev -H "Metadata-Flavor: Google")
 PRESALES_DOCKER_BRANCH=$(curl http://metadata.google.internal/computeMetadata/v1/instance/attributes/npd-branch -H "Metadata-Flavor: Google")
 
+# Access token for the instance service account, used to read secrets from Secret Manager
+ACCESS_TOKEN=$(curl -sS -f http://metadata.google.internal/computeMetadata/v1/instance/service-accounts/default/token -H "Metadata-Flavor: Google" | jq -r '.access_token')
+
 # Get credentials for Studio & Repository & mail
-gcloud secrets versions access latest --secret nuxeo-presales-connect --project nuxeo-presales-apis > /root/creds.json
+curl -sS -f "https://secretmanager.googleapis.com/v1/projects/nuxeo-presales-apis/secrets/nuxeo-presales-connect/versions/latest:access" -H "Authorization: Bearer ${ACCESS_TOKEN}" | jq -r '.payload.data' | base64 -d > /root/creds.json
 
 # End GCP-specific stuff
 
@@ -177,7 +180,7 @@ echo "$(date) Configure Studio Project [${NX_STUDIO}]" | tee -a ${INSTALL_LOG}
 export HOME="/home/ubuntu"
 
 # Get gcloud credentials for nuxeo
-gcloud secrets versions access latest --secret instance-credentials --project nuxeo-presales-apis > ${COMPOSE_DIR}/google-credential.json
+curl -sS -f "https://secretmanager.googleapis.com/v1/projects/nuxeo-presales-apis/secrets/instance-credentials/versions/latest:access" -H "Authorization: Bearer ${ACCESS_TOKEN}" | jq -r '.payload.data' | base64 -d > ${COMPOSE_DIR}/google-credential.json
 chmod 664 ${COMPOSE_DIR}/google-credential.json
 sed -i '/google-credential.json/s/^# //g' ${COMPOSE_DIR}/build_nuxeo/Dockerfile
 
@@ -390,7 +393,7 @@ a2enmod proxy proxy_http rewrite ssl headers
 a2dissite 000-default
 a2ensite nuxeo
 
-KIBANA_PASS=$(gcloud secrets versions access latest --secret kibana-password --project nuxeo-presales-apis)
+KIBANA_PASS=$(curl -sS -f "https://secretmanager.googleapis.com/v1/projects/nuxeo-presales-apis/secrets/kibana-password/versions/latest:access" -H "Authorization: Bearer ${ACCESS_TOKEN}" | jq -r '.payload.data' | base64 -d)
 htpasswd -b -c /etc/apache2/passwords kibana "${KIBANA_PASS}"
 apache2ctl -k graceful
 
