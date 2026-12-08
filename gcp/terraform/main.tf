@@ -60,7 +60,7 @@ variable "with_nev" {
 variable "nev_version" {
   type        = string
   description = "Version of NEV to deploy"
-  default     = "2025.2.0"
+  default     = "2026.4.0"
 }
 
 variable "auto_start" {
