@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# Wait for first-boot apt activity to release its locks
+cloud-init status --wait
+while fuser /var/lib/apt/lists/lock /var/lib/dpkg/lock-frontend >/dev/null 2>&1; do sleep 5; done
+
 add-apt-repository universe
 add-apt-repository multiverse
 

@@ -145,25 +145,25 @@
   "Mappings": {
     "AWSRegionArch2AMI": {
       "us-east-1": {
-        "64": "ami-04e25a98c5ca45646"
+        "64": "ami-0fedcef13bb8abbd8"
       },
       "us-west-1": {
-        "64": "ami-06e7816c5d91c3591"
+        "64": "ami-0da86bd1c21b3b101"
       },
       "us-west-2": {
-        "64": "ami-0066d03b1e547ddfe"
+        "64": "ami-0e54f0270e0abdfd8"
       },
       "eu-west-1": {
-        "64": "ami-021d26164629a8a37"
+        "64": "ami-00b9de8c89675aeac"
       },
       "eu-west-2": {
-        "64": "ami-0588ed4ddc9f4c43b"
+        "64": "ami-0cf0e37e0f9a2bf47"
       },
       "ap-northeast-1": {
-        "64": "ami-0846d4a4cf2acbb03"
+        "64": "ami-0d13c9b283a51c2c9"
       },
       "sa-east-1": {
-        "64": "ami-0c7d8ced904b350b0"
+        "64": "ami-07723fe8ba2d53429"
       }
     },
     "AWSRegionSubnet": {

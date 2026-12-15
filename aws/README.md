@@ -18,9 +18,6 @@ Provisioning scripts that run automatically when a new instance is launched.
 ## lambda
 Serverless automation for the demo fleet (e.g. automatically stop instances, automatic Route53 updates, etc.)
 
-## ssm
-AWS Systems Manager documents for maintaining and remediating existing instances.
-
 # About Hyland Nuxeo
 
 Hyland Nuxeo is an open source Content Services platform, written in Java. Data can be stored in both SQL & NoSQL databases. The development of the Nuxeo Platform is mostly done by Hyland employees with an open development model. The source code, documentation, roadmap, issue tracker, testing, benchmarks are all public.
