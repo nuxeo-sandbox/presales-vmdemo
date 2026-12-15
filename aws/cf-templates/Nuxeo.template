@@ -760,10 +760,10 @@
               "Effect": "Allow",
               "Action": "secretsmanager:GetSecretValue",
               "Resource": [
-                "arn:aws:secretsmanager:us-west-2:311032021612:secret:connect_shared_presales_credential-D1gcYT",
-                "arn:aws:secretsmanager:us-west-2:311032021612:secret:kibana_default_password-klGGXN",
-                "arn:aws:secretsmanager:us-west-2:311032021612:secret:workmail_default_password-RLzJRZ",
-                "arn:aws:secretsmanager:us-west-2:311032021612:secret:cic_presales_credential-o2IAZK",
+                "arn:aws:secretsmanager:us-west-2:311032021612:secret:connect_shared_presales_credential-ALLMlh",
+                "arn:aws:secretsmanager:us-west-2:311032021612:secret:kibana_default_password-p0M5Ss",
+                "arn:aws:secretsmanager:us-west-2:311032021612:secret:workmail_default_password-Hr9M6K",
+                "arn:aws:secretsmanager:us-west-2:311032021612:secret:cic_presales_credential-JuoQRo",
                 {
                   "Ref": "NuxeoSecret"
                 }
