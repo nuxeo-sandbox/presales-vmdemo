@@ -8,13 +8,14 @@ Commands:
     gather     enumerate stacks across regions into a new batch
     report     write report.md for a batch
     workbook   write the <date>-cf-cleanup.xlsx review workbook
-    delete     empty S3 + initiate a stack delete (by stack id)
+    delete     empty S3 + start a stack delete (no prompt, no monitoring)
     status     poll in-flight deletions
     run        one-shot human-driven delete: inspect -> confirm -> delete -> monitor
 """
 from __future__ import annotations
 
 import importlib
+import os
 import sys
 
 from . import common
@@ -32,11 +33,32 @@ COMMANDS = {
 }
 
 
+DESCRIPTIONS = {
+    "setup": "gather + report + workbook for a new batch",
+    "gather": "enumerate stacks across regions into a new batch",
+    "report": "write report.md for a batch",
+    "workbook": "write the review workbook for a batch",
+    "delete": "empty S3 + start a stack delete (no prompt, no monitoring)",
+    "status": "poll in-flight deletions",
+    "run": "confirm, delete, then monitor until complete",
+}
+
+
 def usage() -> str:
-    lines = [f"usage: {common.PROG} <command> [args]", "", "commands:"]
-    lines += [f"  {name}" for name in COMMANDS]
+    # The wrapper treats a bare stack id as `run`; the raw module does not.
+    single = "<stack-id> [region]" if "CFCLEANUP_PROG" in os.environ else "run <stack-id> [region]"
+    lines = [
+        f"usage: {common.PROG} {single}",
+        f"       {common.PROG} <command> [args]",
+        "",
+        "Delete one stack: confirm, delete, then monitor until complete.",
+        "",
+        "commands:",
+    ]
+    lines += [f"  {name:<9} {DESCRIPTIONS[name]}" for name in COMMANDS]
     lines += ["", f"Run '{common.PROG} <command> --help' for command options."]
-    return "\n".join(lines)
+    usage_text = "\n".join(lines)
+    return usage_text
 
 
 def main(argv: list[str] | None = None) -> int:
