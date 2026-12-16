@@ -117,6 +117,11 @@ cat << EOF > ${CONF_DIR}/system.conf
 session.timeout=600
 nuxeo.url=https://${FQDN}/nuxeo
 
+# "Reports at startup when the `Administrator` account still has the
+# default password and refuses to create or update it with that password.
+# (>= 2025.30 and 2023.58)
+nuxeo.usermanager.check.default.credentials=true
+
 # Templates
 nuxeo.append.templates.system=${TEMPLATES}
 
