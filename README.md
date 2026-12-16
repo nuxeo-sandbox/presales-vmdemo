@@ -1,5 +1,9 @@
 # Description
 
+> [!NOTE]
+> This branch (`manual-credentials-setup`) is not needed anymore, `master` and our (Nuxeo presales) deployments are good as of DEC 2026.<br/>
+> Keeping this branch in case we need manual credentials in the future but **it will certainly require an update**
+
 Cloud deployment resources used by the Nuxeo Presales Team. These are provided for inspiration and we encourage developers to use them as code samples and learning resources.
 
 For Nuxeo Presales, see the wiki for the whole procedure.
