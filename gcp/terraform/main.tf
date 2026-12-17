@@ -10,6 +10,10 @@ terraform {
       source  = "hashicorp/random"
       version = ">= 3.4.3"
     }
+    time = {
+      source  = "hashicorp/time"
+      version = ">= 0.9.0"
+    }
   }
 }
 
@@ -126,12 +130,29 @@ resource "google_service_account" "service_account" {
   display_name = "Service Account for the ${var.stack_name} nuxeo instance"
 }
 
-data "google_secret_manager_secret" "shared_credentials" {
-  secret_id = "nuxeo-presales-connect"
+# Secrets are only read during first-boot setup
+resource "time_offset" "secret_access_expiry" {
+  offset_minutes = 30
 }
 
-data "google_secret_manager_secret" "instance_credentials" {
-  secret_id = "instance-credentials"
+resource "google_service_account_key" "service_account_key" {
+  service_account_id = google_service_account.service_account.name
+}
+
+resource "google_secret_manager_secret" "gcp_credentials" {
+  secret_id = "${var.stack_name}-gcp-credentials"
+  replication {
+    auto {}
+  }
+}
+
+resource "google_secret_manager_secret_version" "gcp_credentials" {
+  secret      = google_secret_manager_secret.gcp_credentials.id
+  secret_data = base64decode(google_service_account_key.service_account_key.private_key)
+}
+
+data "google_secret_manager_secret" "shared_credentials" {
+  secret_id = "nuxeo-presales-connect"
 }
 
 data "google_secret_manager_secret" "kibana_credentials" {
@@ -142,18 +163,30 @@ resource "google_secret_manager_secret_iam_member" "shared_credentials_member" {
   secret_id = data.google_secret_manager_secret.shared_credentials.id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.service_account.email}"
+  condition {
+    title      = "setup-only"
+    expression = "request.time < timestamp(\"${time_offset.secret_access_expiry.rfc3339}\")"
+  }
 }
 
-resource "google_secret_manager_secret_iam_member" "instance_credentials_member" {
-  secret_id = data.google_secret_manager_secret.instance_credentials.id
+resource "google_secret_manager_secret_iam_member" "gcp_credentials_member" {
+  secret_id = google_secret_manager_secret.gcp_credentials.id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.service_account.email}"
+  condition {
+    title      = "setup-only"
+    expression = "request.time < timestamp(\"${time_offset.secret_access_expiry.rfc3339}\")"
+  }
 }
 
 resource "google_secret_manager_secret_iam_member" "kibana_credentials_member" {
   secret_id = data.google_secret_manager_secret.kibana_credentials.id
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.service_account.email}"
+  condition {
+    title      = "setup-only"
+    expression = "request.time < timestamp(\"${time_offset.secret_access_expiry.rfc3339}\")"
+  }
 }
 
 data "google_storage_bucket" "content_bucket" {
@@ -169,7 +202,8 @@ resource "google_storage_bucket_iam_member" "member" {
 resource "google_compute_instance" "nuxeo_instance" {
   depends_on = [
     google_secret_manager_secret_iam_member.shared_credentials_member,
-    google_secret_manager_secret_iam_member.instance_credentials_member,
+    google_secret_manager_secret_iam_member.gcp_credentials_member,
+    google_secret_manager_secret_version.gcp_credentials,
     google_storage_bucket_iam_member.member,
     google_secret_manager_secret_iam_member.kibana_credentials_member
   ]
@@ -239,6 +273,7 @@ module "nev" {
   dns_name         = "${local.dns_name}-nev"
   nuxeo_url        = "https://${local.dns_name}.gcp.cloud.nuxeo.com/nuxeo"
   nuxeo_secret     = random_password.nuxeo_secret.result
+  secret_access_expiry = time_offset.secret_access_expiry.rfc3339
   nuxeo_keep_alive = "${var.nuxeo_keep_alive}"
   nev_zone         = "${var.nuxeo_zone}"
   disk_size        = var.nev_disk_size

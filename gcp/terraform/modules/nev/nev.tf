@@ -39,6 +39,11 @@ variable "nuxeo_secret" {
   description = "The shared secret between nuxeo and nev"
 }
 
+variable "secret_access_expiry" {
+  type        = string
+  description = "RFC 3339 time after which the instance can no longer read secrets"
+}
+
 variable "nuxeo_keep_alive" {
   type        = string
   description = "Control auto shutdown"
@@ -70,6 +75,10 @@ resource "google_secret_manager_secret_iam_member" "shared_credentials_member" {
   secret_id = data.google_secret_manager_secret.shared_credentials.id
   role = "roles/secretmanager.secretAccessor"
   member = "serviceAccount:${google_service_account.service_account.email}"
+  condition {
+    title      = "setup-only"
+    expression = "request.time < timestamp(\"${var.secret_access_expiry}\")"
+  }
 }
 
 resource "google_compute_instance" "nev_instance" {

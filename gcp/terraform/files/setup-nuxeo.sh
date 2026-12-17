@@ -180,7 +180,7 @@ echo "$(date) Configure Studio Project [${NX_STUDIO}]" | tee -a ${INSTALL_LOG}
 export HOME="/home/ubuntu"
 
 # Get gcloud credentials for nuxeo
-curl -sS -f "https://secretmanager.googleapis.com/v1/projects/nuxeo-presales-apis/secrets/instance-credentials/versions/latest:access" -H "Authorization: Bearer ${ACCESS_TOKEN}" | jq -r '.payload.data' | base64 -d > ${COMPOSE_DIR}/google-credential.json
+curl -sS -f "https://secretmanager.googleapis.com/v1/projects/nuxeo-presales-apis/secrets/${STACK_ID}-gcp-credentials/versions/latest:access" -H "Authorization: Bearer ${ACCESS_TOKEN}" | jq -r '.payload.data' | base64 -d > ${COMPOSE_DIR}/google-credential.json
 chmod 664 ${COMPOSE_DIR}/google-credential.json
 sed -i '/google-credential.json/s/^# //g' ${COMPOSE_DIR}/build_nuxeo/Dockerfile
 
