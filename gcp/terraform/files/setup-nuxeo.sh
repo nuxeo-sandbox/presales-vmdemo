@@ -350,7 +350,17 @@ cat << EOF > /etc/apache2/sites-available/nuxeo.conf
     ProxyPassReverse  /_vti_bin/     http://localhost:8080/_vti_bin/
     ProxyPassReverse  /_vti_inf.html http://localhost:8080/_vti_inf.html
 
+    # Requests sent from Apache to Tomcat are http. So Nuxeo CSRF protection
+    # would fail since the Origin would not match.
+
+    # This tells Nuxeo CSRF protection Nuxeo's public URL (which is https always
+    # in our demos) so it can perform an accurate comparison.
     RequestHeader   append nuxeo-virtual-host "https://${FQDN}/"
+
+    # CORS check can't use nuxeo-virtual-host, we need X-Forwarded-Proto.
+    # Without this, the CORS filter sees http and treats same-origin requests as
+    # cross-origin when they differ only by protocol.
+    RequestHeader   set X-Forwarded-Proto "https"
 
     # Retain TLS1.1 for backwards compatibility until Jan 2020
     # These must be *after* the Certbot entry
